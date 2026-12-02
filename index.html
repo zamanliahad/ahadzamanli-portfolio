@@ -2494,7 +2494,10 @@ function tick(now) {
       SP.sx.x = 1.1; SP.sy.x = .86; SP.sx.v = SP.sy.v = 0; SP.sx.t = SP.sy.t = 1;
     }
   }
-  for (const k in SP) { if (k === 'oy' && air) continue; spStep(SP[k], dt); }
+  /* sub-steps of <= 8 ms: the stiff blink spring (k 900, d 55) diverges with one Euler step once a frame passes ~29 ms (slow phone, background tab) */
+  const nSub = Math.ceil(dt / .008), sdt = dt / nSub;
+  for (let i = 0; i < nSub; i++) for (const k in SP) { if (k === 'oy' && air) continue; spStep(SP[k], sdt); }
+  for (const k in SP) { const s = SP[k]; if (!Number.isFinite(s.x) || !Number.isFinite(s.v)) { s.x = s.t; s.v = 0; } }
   if (spinT && Math.abs(SP.rot.x - spinT) < 2 && Math.abs(SP.rot.v) < 30 && !air) { SP.rot.x -= spinT; spinT = 0; SP.rot.t = rotT; SP.rot.d = 11; }
 
   /* apply (hero) */
@@ -2506,7 +2509,7 @@ function tick(now) {
     shadowEl.style.opacity = (.5 + .5 * sc).toFixed(2);
   }
   hero.eyes.setAttribute('transform', `translate(${clamp(SP.ex.x, -1, 1).toFixed(3)} ${clamp(SP.ey.x, -1, 1).toFixed(3)})`);
-  hero.blink.style.transform = `scale(${SP.ew.x.toFixed(3)},${Math.max(.04, SP.eh.x * SP.bl.x).toFixed(3)})`;
+  hero.blink.style.transform = `scale(${clamp(SP.ew.x, .5, 1.6).toFixed(3)},${clamp(SP.eh.x * SP.bl.x, .04, 2.4).toFixed(3)})`;
   const xs = expr === 'happy' ? 'happy' : '';
   if (xs !== curX) { curX = xs; if (xs) hero.svg.dataset.x = xs; else delete hero.svg.dataset.x; }
 
